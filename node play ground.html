@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Node Mission Control</title>
+    <style>
+        :root {
+            --bg-color: #0d1117;
+            --panel-bg: #161b22;
+            --border-color: #30363d;
+            --text-color: #c9d1d9;
+            --accent-color: #58a6ff;
+            --success-color: #2ea44f;
+            --error-color: #f85149;
+            --terminal-bg: #010409;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        header {
+            background-color: var(--panel-bg);
+            border-bottom: 1px solid var(--border-color);
+            padding: 10px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        header h1 {
+            font-size: 1.2rem;
+            color: var(--accent-color);
+        }
+
+        .level-badge {
+            background: #21262d;
+            padding: 4px 10px;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            font-size: 0.9rem;
+        }
+
+        .main-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* Left Panel: Instructions & Visuals */
+        .left-panel {
+            width: 40%;
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            background-color: var(--panel-bg);
+        }
+
+        .visual-display {
+            height: 150px;
+            background: linear-gradient(180deg, #05070a 0%, #161b22 100%);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 4rem;
+            position: relative;
+        }
+
+        .status-light {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background-color: var(--error-color);
+            box-shadow: 0 0 10px var(--error-color);
+        }
+
+        .status-light.online {
+            background-color: var(--success-color);
+            box-shadow: 0 0 10px var(--success-color);
+        }
+
+        .instructions {
+            padding: 20px;
+            overflow-y: auto;
+            flex: 1;
+            line-height: 1.6;
+        }
+
+        .instructions h2 {
+            margin-bottom: 10px;
+            color: #fff;
+        }
+
+        .instructions code {
+            background: #21262d;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.9rem;
+        }
+
+        .code-block {
+            background: #010409;
+            padding: 12px;
+            border-radius: 6px;
+            margin: 15px 0;
+            font-family: 'Courier New', Courier, monospace;
+            white-space: pre-wrap;
+            border: 1px solid var(--border-color);
+            color: #8b949e;
+        }
+
+        /* Right Panel: Code Sandbox */
+        .right-panel {
+            width: 60%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .editor-container {
+            flex: 1;
+            position: relative;
+            background-color: #1e1e1e;
+        }
+
+        textarea {
+            width: 100%;
+            height: 100%;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 1rem;
+            padding: 15px;
+            border: none;
+            resize: none;
+            outline: none;
+        }
+
+        .controls {
+            padding: 10px 20px;
+            background-color: var(--panel-bg);
+            border-top: 1px solid var(--border-color);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        button {
+            padding: 8px 16px;
+            border-radius: 6px;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background 0.2s;
+        }
+
+        .btn-run {
+            background-color: var(--success-color);
+            color: white;
+        }
+
+        .btn-run:hover { background-color: #2c974b; }
+
+        .btn-next {
+            background-color: var(--accent-color);
+            color: white;
+            display: none;
+        }
+
+        .btn-next:hover { background-color: #4a92e6; }
+
+        /* Terminal styling */
+        .terminal {
+            height: 200px;
+            background-color: var(--terminal-bg);
+            color: #39ff14;
+            font-family: 'Courier New', Courier, monospace;
+            padding: 15px;
+            overflow-y: auto;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.95rem;
+        }
+
+        .terminal-err { color: var(--error-color); }
+        .terminal-info { color: var(--accent-color); }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>🛰️ NODE MISSION CONTROL</h1>
+        <div class="level-badge" id="level-title">Level 1: System Boot</div>
+    </header>
+
+    <div class="main-container">
+        <div class="left-panel">
+            <div class="visual-display">
+                <span id="graphic-asset">🚨</span>
+                <div class="status-light" id="status-indicator"></div>
+            </div>
+            <div class="instructions" id="instruction-text">
+                </div>
+        </div>
+
+        <div class="right-panel">
+            <div class="editor-container">
+                <textarea id="code-editor" spellcheck="false"></textarea>
+            </div>
+            <div class="controls">
+                <button class="btn-run" onclick="runCode()">Run Code (node index.js)</button>
+                <button class="btn-next" id="next-btn" onclick="nextLevel()">Next Mission 🚀</button>
+            </div>
+            <div class="terminal" id="terminal-output">
+                $ Ready for execution...
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Mock Node Environment Data Structures
+        const mockFileSystem = {
+            'passcode.txt': 'SYSTEM_OVERRIDE_2026',
+            'fuel_level.txt': '45%'
+        };
+
+        const levels = [
+            {
+                title: "Level 1: Hello, Space!",
+                graphic: "🛰️",
+                instructions: `
+                    <h2>The Mission: Wake Up the Array</h2>
+                    <p>The communication array went completely dead. Node.js allows JavaScript to run directly on the machine's operating system instead of inside a web browser.</p>
+                    <p>To alert base camp, you need to use the universal output system <code>console.log()</code> to send a data stream sequence.</p>
+                    
+                    <h3>Your Objective:</h3>
+                    <p>Write a script that outputs exactly <code>"SYSTEM_ONLINE"</code> to the console array.</p>
+                    <div class="code-block">Example:\nconsole.log("Hello, World!");</div>
+                `,
+                startingCode: `// Write your code below\n`,
+                validate: (logs, output) => logs.includes("SYSTEM_ONLINE")
+            },
+            {
+                title: "Level 2: The Cargo Manifest (fs Module)",
+                graphic: "🚪",
+                instructions: `
+                    <h2>The Mission: Read Safe Codes</h2>
+                    <p>Great job! The array is up. But now we are trapped inside the bridge. The manual escape code is stored inside a local file named <code>"passcode.txt"</code>.</p>
+                    <p>In Node.js, we don't have a <code>window</code> object. Instead, we use built-in core modules. To read system files, we use the <code>fs</code> (File System) module via <code>require()</code>.</p>
+                    
+                    <h3>Your Objective:</h3>
+                    <p>Import the <code>fs</code> module and read the file <code>'passcode.txt'</code> using <code>fs.readFileSync()</code> with <code>'utf8'</code> encoding, then log its value directly to the console.</p>
+                    <div class="code-block">Example:\nconst fs = require('fs');\nconst data = fs.readFileSync('filename.txt', 'utf8');\nconsole.log(data);</div>
+                `,
+                startingCode: `// Load the file system module\nconst fs = require('fs');\n\n// Now read 'passcode.txt' and console.log it:\n`,
+                validate: (logs, output) => logs.includes("SYSTEM_OVERRIDE_2026")
+            },
+            {
+                title: "Level 3: Mission Accomplished!",
+                graphic: "🌌",
+                instructions: `
+                    <h2>You Did It, Engineer!</h2>
+                    <p>You have successfully mastered the fundamentals of the Node.js runtime environment and built-in modules entirely in the sandbox.</p>
+                    <p>You learned:</p>
+                    <ul>
+                        <li>How the Node environment executes CLI code.</li>
+                        <li>How to grab core modules using <code>require()</code>.</li>
+                        <li>How to interact with the host file system.</li>
+                    </ul>
+                    <p>The ship is safe, and you are officially ready for advanced server-side scripting!</p>
+                `,
+                startingCode: `// Victory Lap!\nconsole.log("All systems secure!");`,
+                validate: () => true
+            }
+        ];
+
+        let currentLevelIndex = 0;
+
+        // Load Level Data
+        function loadLevel(index) {
+            const level = levels[index];
+            document.getElementById("level-title").innerText = level.title;
+            document.getElementById("graphic-asset").innerText = level.graphic;
+            document.getElementById("instruction-text").innerHTML = level.instructions;
+            document.getElementById("code-editor").value = level.startingCode;
+            document.getElementById("next-btn").style.display = "none";
+            document.getElementById("status-indicator").classList.remove("online");
+            
+            const term = document.getElementById("terminal-output");
+            term.innerHTML = `<span class="terminal-info">$ Ready for level execution...</span>`;
+        }
+
+        // Custom Mock Node JavaScript Evaluator 
+        function runCode() {
+            const userCode = document.getElementById("code-editor").value;
+            const terminal = document.getElementById("terminal-output");
+            terminal.innerHTML = "$ node index.js<br>";
+
+            let interceptedLogs = [];
+
+            // Mock console.log
+            const mockConsole = {
+                log: function(...args) {
+                    const msg = args.join(' ');
+                    interceptedLogs.push(msg);
+                    terminal.innerHTML += `<div>${msg}</div>`;
+                }
+            };
+
+            // Mock require layer
+            const mockRequire = function(moduleName) {
+                if (moduleName === 'fs') {
+                    return {
+                        readFileSync: function(filename, encoding) {
+                            if (mockFileSystem[filename]) {
+                                return mockFileSystem[filename];
+                            } else {
+                                throw new Error(`ENOENT: no such file or directory, open '${filename}'`);
+                            }
+                        }
+                    };
+                } else {
+                    throw new Error(`Cannot find module '${moduleName}'`);
+                }
+            };
+
+            try {
+                // Wrap code execution inside a sandboxed evaluation context safely mapping Node elements
+                const runInSandbox = new Function('console', 'require', userCode);
+                runInSandbox(mockConsole, mockRequire);
+
+                // Level validation check
+                const currentLevel = levels[currentLevelIndex];
+                if (currentLevel.validate(interceptedLogs)) {
+                    terminal.innerHTML += `<br><span class="terminal-info">[SUCCESS] Mission parameters achieved! Security clearance granted.</span>`;
+                    document.getElementById("status-indicator").classList.add("online");
+                    document.getElementById("next-btn").style.display = "inline-block";
+                } else {
+                    terminal.innerHTML += `<br><span class="terminal-err">[FAIL] Output requirements unfulfilled. Review your variables and conditions.</span>`;
+                }
+
+            } catch (err) {
+                terminal.innerHTML += `<div class="terminal-err"><br>TypeError / Runtime Error Stack:<br>${err.message}</div>`;
+            }
+        }
+
+        function nextLevel() {
+            if (currentLevelIndex < levels.length - 1) {
+                currentLevelIndex++;
+                loadLevel(currentLevelIndex);
+            }
+        }
+
+        // Initialize Level 1 upon loading
+        loadLevel(currentLevelIndex);
+    </script>
+</body>
+</html>
